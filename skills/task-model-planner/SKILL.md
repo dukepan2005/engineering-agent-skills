@@ -203,8 +203,7 @@ resolved or residual judgment is bounded and verification is strong,
 `sol-high` when material reasoning hazards remain, and `sol-xhigh` only when
 the `xhigh` gates below are met. Consider `sol-max` under the `max` guidance
 below.
-`luna-max` is an exceptional candidate governed by its separate qualification
-gates. Also consider `terra-high`, `terra-xhigh`, and `terra-max` using current
+Also consider `terra-high`, `terra-xhigh`, and `terra-max` using current
 model and evaluation evidence and the effort gates below; do not assume Terra
 is better or cheaper than Sol. The registry defines the exact allowed built-in
 candidates for this workflow.
@@ -224,33 +223,10 @@ Use only built-in profile IDs supported by the current host registry or exact
 candidate IDs supplied by the parent; never infer or create an additional
 model-and-effort combination.
 
-### Qualified Luna max candidate (Codex/ChatGPT only)
-
-`luna-max` is outside the regular profiles. Choose it only when every condition
-below is evidenced:
-
-1. The work is tightly bounded to a clear, repeatable implementation slice;
-   its product semantics, ownership, and interfaces are already fixed.
-2. It has no cross-repository contract change, migration, security-sensitive
-   decision, concurrency/lifecycle hazard, or other material non-local
-   invariant.
-3. Focused tests or deterministic checks make an incorrect implementation
-   quickly observable and cheap to correct.
-4. The remaining work still needs a long local reasoning loop, such as dense
-   edge-case handling or exhaustive deterministic test construction.
-
-Do not choose `luna-max` merely for cost, ticket size, or multiple files. If a
-gate is missing, choose a suitable Sol or Terra profile according to the
-evidence. This profile exists only for Codex/ChatGPT; on another host,
-select from that host's registry without substituting a different model for it.
-
 ### Choose the Model Family
 
 For built-in Codex/ChatGPT choices, consider Sol and Terra profiles for regular
 work using source-backed suitability, cost, and verification evidence.
-Select Luna only through the qualified `luna-max` gates above; resolved
-decisions or easy verification alone do not qualify. This remains true when
-independently verifiable edits span multiple modules or repositories.
 
 For built-in Claude Code choices, choose Sonnet when the specification resolves
 material decisions; choose Opus when source-backed residual judgment remains, such as:
@@ -307,8 +283,7 @@ choice and `sol-xhigh` as exceptional. Apply the same `high` and `xhigh` gates
 to Terra. Select `sol-max` or `terra-max` only when the `xhigh` gates are met
 and the task's risks, verification limits, or matched evaluations justify
 additional effort. Without matched evaluations, state that the benefit over
-the same model's `xhigh` is unverified. `luna-max` requires every qualified-Luna
-gate above. Do not invent profiles.
+the same model's `xhigh` is unverified. Do not invent profiles.
 
 ## Choose the Review Candidate
 

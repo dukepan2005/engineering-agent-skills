@@ -15,7 +15,6 @@ model configuration only when spawning the child agent.
 
 | Profile ID | Model | Reasoning effort | Pre-start capacity fallback |
 |---|---|---|---|
-| `luna-max` | `gpt-6-luna` | `max` | — |
 | `sol-medium` | `gpt-6.1-sol` | `medium` | — |
 | `sol-high` | `gpt-6.1-sol` | `high` | `sol-medium` |
 | `sol-xhigh` | `gpt-6.1-sol` | `xhigh` | `sol-high` |
@@ -81,9 +80,8 @@ Do not infer a capability ranking or automatic fallback between Grok versions.
 
 For Codex/ChatGPT, consider `sol-medium`, `sol-high`, `sol-xhigh`, or `sol-max` according to
 the effort guidance in `../SKILL.md`; consider `terra-high`, `terra-xhigh`,
-and `terra-max` using the same evidence-based selection and effort gates.
-Select `luna-max` only when its separate
-gates in `../SKILL.md` are all met. For Claude Code, use a Sonnet profile when
+and `terra-max` using the same evidence-based selection and effort gates. For
+Claude Code, use a Sonnet profile when
 material decisions are resolved and an Opus profile when residual judgment or
 deeper implementation reasoning remains. For Cursor, choose a host-configured
 built-in profile or a parent-supplied candidate validated for this invocation.
@@ -101,7 +99,6 @@ For Codex/ChatGPT, the complete review pool is:
 
 | Review candidate ID | Model | Reasoning effort |
 |---|---|---|
-| `luna-max` | `gpt-6-luna` | `max` |
 | `sol-medium` | `gpt-6.1-sol` | `medium` |
 | `sol-high` | `gpt-6.1-sol` | `high` |
 | `sol-xhigh` | `gpt-6.1-sol` | `xhigh` |
@@ -110,14 +107,10 @@ For Codex/ChatGPT, the complete review pool is:
 | `terra-xhigh` | `gpt-6.1-terra` | `xhigh` |
 | `terra-max` | `gpt-6.1-terra` | `max` |
 
-These exact pairs are supported by the active Codex host metadata. User wording
-“6.0 luma max” maps to the host identifier `gpt-6-luna` with `max`; it does not
-create a `luma` alias. Availability must still be rechecked when planning.
-The implementation-only qualified-Luna gates do not define review suitability:
-assess review failure cost, reasoning hazards, verification coverage, and current
-evaluation evidence independently. A future explicitly approved `luna-max`
-review selection is allowed. Boards operations use Luna/high as specified
-by the orchestrator.
+These exact pairs are supported by the active Codex host metadata. Availability
+must still be rechecked when planning. Assess review failure cost, reasoning
+hazards, verification coverage, and current evaluation evidence independently.
+Boards operations use Terra/medium as specified by the orchestrator.
 
 On Claude Code, retain `haiku-low` (`haiku`, `low`) as the existing review
 choice alongside its built-in profiles above. On Cursor, retain `composer2.5`
@@ -140,7 +133,6 @@ review-round effort escalation. Review profiles do not change.
 
 | Current implementation candidate | Diagnostic target |
 |---|---|
-| `luna-max` | `sol-max` |
 | `sol-medium` | `sol-max` |
 | `sol-high` | `sol-max` |
 | `sol-xhigh` | `sol-max` |

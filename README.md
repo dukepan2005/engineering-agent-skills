@@ -14,7 +14,7 @@ Codex, Claude Code, and Cursor.
 | [`build-artifact-cleanup`](skills/build-artifact-cleanup/) | Inventory and clean generated FlowCoach iOS and Go API build/test artifacts from one shared script. |
 | [`go-gf-backend-review`](skills/go-gf-backend-review/) | Independently review Go and GoFrame backend changes against the actual production paths and project rules. |
 | [`ios-swift-pr-review`](skills/ios-swift-pr-review/) | Review iOS Swift changes for runtime and contract regressions using project requirements. |
-| `task-boards-ops` | Semantic role for a Boards-only helper: Codex/ChatGPT use GPT-6 Luna high, falling back to GPT-6 Sol medium; Claude Code uses Haiku low; Cursor uses Composer 2.5 with effort unset. Claude Code may optionally provide the [named agent](.claude/agents/task-boards-ops.md). |
+| `task-boards-ops` | Semantic role for a Boards-only helper. See [Boards child model selection and launch arguments](skills/azure-devops-boards-skill/SKILL.md#router-mode-delegate-every-operation-to-a-boards-child). Claude Code may optionally provide the [named agent](.claude/agents/task-boards-ops.md). |
 | [`task-model-planner`](skills/task-model-planner/) | Recommend one source-backed, lowest-cost reliable execution candidate from a parent-provided work-item snapshot and linked specification authority. |
 | [`azure-task-orchestrator`](skills/azure-task-orchestrator/) | Plan and deliver implementation-ready Azure Boards work items from a Story or an explicit item set with parent-owned flat implementation, two-axis review, repair, and closeout workers. |
 | [`explaining-code-changes`](skills/explaining-code-changes/) | Explain a commit or commit range (single SHA, `a..b`, or any git-diff-style revision argument) — what changed, what each piece does, and why — for ordinary/junior developers. |
@@ -103,7 +103,7 @@ It first reads one planning snapshot through a direct `task-boards-ops` child,
 then combines that Boards snapshot with any linked specification documents from
 the accepted planning authority to prepare the execution-candidate plan. For each
 work item the parent controls a flat sequence:
-1. **Preflight** (cheap model, low reasoning) — reads the current Azure Boards
+1. **Preflight** (Boards helper) — reads the current Azure Boards
    item and returns a structured scope snapshot.
 2. **Implement** (planner-specified model) — runs `$azure-task-implement` in
    `reviewOwner=parent` mode for code, tests, and one task commit.

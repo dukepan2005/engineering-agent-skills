@@ -83,17 +83,10 @@ embedded in this reusable skill.
 
 ## Host-specific Helper-Agent Profiles
 
-Use the matching profile only for Boards planning snapshot, preflight, and
-closeout children:
-
-- Codex/ChatGPT: prefer GPT-6 Luna with `reasoning_effort=high`; if it cannot
-  be spawned, use GPT-6 Sol with `reasoning_effort=medium`.
-- Claude Code: use `haiku` with `effort: 'low'` for these bounded helper roles.
-- Cursor: use `composer2.5` and leave reasoning effort unset.
-
-The chosen helper profile applies only to those Boards operations. Code review
-uses each item's independently planned `reviewCandidate`, never this helper
-profile. For an already approved plan missing a review candidate, use an
+Follow `$azure-devops-boards-skill` Router mode for model selection and spawn
+arguments for every Boards planning snapshot, preflight, and closeout child.
+Code review uses each item's independently planned `reviewCandidate`.
+For an already approved plan missing a review candidate, use an
 explicit user-authorized review override if supplied, recording its exact
 mapping and rationale. Otherwise obtain a review choice before dispatch; do
 not infer one from the helper profile or silently revise the existing plan.

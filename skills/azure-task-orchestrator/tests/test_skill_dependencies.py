@@ -245,22 +245,33 @@ class SkillDependencyContractTests(unittest.TestCase):
         text = self.read_skill("azure-devops-boards-skill")
 
         self.assertIn("semantic `task-boards-ops` role", text)
-        self.assertIn("prefer GPT-6 Luna", text)
-        self.assertIn("if it is unavailable, use GPT-6 Sol", text)
-        self.assertIn("`reasoning_effort=high`", text)
-        self.assertIn("`reasoning_effort=medium`", text)
+        self.assertRegex(
+            text,
+            r"Use Luna with `reasoning_effort=high`[\s\S]+?"
+            r"If that pair is unavailable, use `gpt-6\.1-terra` with\s+"
+            r"`reasoning_effort=medium`",
+        )
+        self.assertIn("explicitly pass both `model` and `reasoning_effort`", text)
+        self.assertIn('`fork_turns="none"`', text)
         self.assertIn("On Cursor", text)
         self.assertIn("use `composer2.5`", text)
         self.assertIn("reasoning-effort setting", text)
         self.assertNotRegex(text, r"`model=[^`]+`")
 
-    def test_readme_boards_role_uses_current_helper_profiles(self) -> None:
+        orchestrator = self.read_skill("azure-task-orchestrator")
+        self.assertIn(
+            "Follow `$azure-devops-boards-skill` Router mode for model selection",
+            orchestrator,
+        )
+
+    def test_readme_points_to_boards_child_model_selection(self) -> None:
         text = (REPO_ROOT / "README.md").read_text()
 
-        self.assertIn("GPT-6 Luna high", text)
-        self.assertIn("GPT-6 Sol medium", text)
-        self.assertIn("Composer 2.5", text)
-        self.assertIn("effort unset", text)
+        self.assertIn(
+            "skills/azure-devops-boards-skill/SKILL.md"
+            "#router-mode-delegate-every-operation-to-a-boards-child",
+            text,
+        )
 
     def test_readme_documents_optional_run_scoped_candidates(self) -> None:
         text = (REPO_ROOT / "README.md").read_text()
@@ -315,7 +326,6 @@ class SkillDependencyContractTests(unittest.TestCase):
         codex = text.split("## Codex / ChatGPT", 1)[1].split("## Claude Code", 1)[0]
         self.assertEqual(
             [
-                ("luna-max", "gpt-6-luna", "max", "—"),
                 ("sol-medium", "gpt-6.1-sol", "medium", "—"),
                 ("sol-high", "gpt-6.1-sol", "high", "`sol-medium`"),
                 ("sol-xhigh", "gpt-6.1-sol", "xhigh", "`sol-high`"),
@@ -349,7 +359,7 @@ class SkillDependencyContractTests(unittest.TestCase):
         self.assertIn("| `opus-max` | `opus` | `max` |", claude)
         self.assertIn("| `opus-xhigh` | `opus` | `xhigh` |", claude)
         self.assertNotIn("post-fix recovery", claude)
-        self.assertNotRegex(claude, r"`(?:luna|sol)-")
+        self.assertNotRegex(claude, r"`(?:sol|terra)-")
 
         cursor = text.split("## Cursor", 1)[1].split("## Planning", 1)[0]
         self.assertIn("| `composer2.5` | `composer2.5` | — |", cursor)
