@@ -5,51 +5,66 @@ description: Run an evidence-backed, read-only Go or GoFrame backend review thro
 
 # Go / GoFrame Backend Review
 
-Review the actual change delta, not a hypothetical function in isolation. Report only issues introduced by the change that can be reached through a real production path. This skill coordinates one independent reviewer and produces a human review, not `review.json` or GitHub comments.
+Review the actual change delta, not a hypothetical function in isolation. Report only issues introduced or made unsafe by the change that can be reached through a real production path. This skill coordinates one independent reviewer and produces a human review, not `review.json` or PR comments.
 
-Use this workflow after each task in subagent-driven implementation, after a major Go feature, before merge, or whenever the user requests an independent review.
+Use this workflow after each implementation task, after a major Go feature, before merge, or whenever the user requests an independent review.
 
 ## Authority and Workspace Safety
 
-- Preserve pre-existing changes; do not reset, switch branches, or create commits.
-- Read repository `AGENTS.md` first. It overrides generic Go guidance: do not flag an established GoFrame layer, generated-code boundary, project test framework, or project router solely because generic Go advice prefers another design.
-- Use the Go version declared by `go.mod` and the repository instructions. Do not recommend newer language or library features merely because a general Go skill describes them.
+- Read-only: preserve existing changes; do not edit, reset, switch branches, stage, commit, push, or merge.
+- Read the target repository's `AGENTS.md` (or equivalent instructions) first. Repository conventions override generic Go or GoFrame advice: do not flag established layering, generated-code boundaries, routers, or test frameworks solely from generic preference.
+- Target the Go version declared in `go.mod`; do not recommend APIs unsupported by `go.mod`.
 
 ## Workflow
 
-1. Record the checkout, branch, `HEAD`, and worktree status before inspecting. Resolve exactly one input mode and record the immutable endpoints:
-   - For a PR, resolve its actual base, head, and merge-base; review only `merge-base...head`. Do not assume the default branch is the base.
-   - For a single commit `C`, resolve `C` and its first parent; review `C^1...C`. For a merge commit, state that the first parent was used unless the user supplies another parent.
-   - For an explicit commit range `A..B`, resolve both commits and require `A` to be an ancestor of `B`; review the fixed endpoint delta `A...B` and list commits with `A..B`. If they are not ancestral, stop and request an explicit base or permission to use their merge-base. Do not turn a two-commit request into a PR review.
-   - For `base branch -> target branch` (or equivalent `base` to `target` wording), resolve both branch tips, compute their merge-base, and review `merge-base...target`. Record both branch names and do not substitute a default branch.
-   - If the refs or mode are ambiguous, stop and request the missing baseline. Never silently compare the current checkout, infer PR metadata, or treat an unresolved ref as a file path.
-   Record the selected mode, resolved base/head or commit endpoints, merge-base when applicable, commit list, and exact diff command. The coordinator and reviewer use these fixed endpoints as the review scope; surrounding code may be read as context. Exclude uncommitted changes and unrelated submodule changes unless they are inside the selected delta.
-2. Read the repository's `AGENTS.md` before applying Go or GoFrame guidance. Read the applicable PR description or commit message(s), and the task/specification that owns the change. For a commit or branch comparison, do not invent PR metadata. Keep changed-hunk attribution separate from pre-existing context.
-3. Prepare a compact, self-contained review brief and dispatch exactly one independent reviewer as the default workflow. Include the repository path, selected mode and immutable endpoints, exact diff command, concise change description, paths to authoritative requirements and repository instructions, read-only limits, and expected finding format. Require the reviewer to read those source documents and follow this skill's checklist. Do not pass the full conversation history. The reviewer performs the review alone and does not delegate further. If this agent was explicitly assigned as the reviewer, execute the review without dispatching another reviewer. If independent review is unavailable, review locally and state that limitation.
-4. The reviewer traces every suspected defect from its actual production entry point (such as an HTTP handler, RPC method, message consumer, or scheduled job), through the repository's existing modules, to persistence and external dependencies. Follow the project's actual architecture rather than requiring specific layers. Direct invocation of an internal helper is not proof of a production defect.
-5. Check changed behavior and integration boundaries that exist in the project or are introduced by the delta:
-   - framework layering and generated-file boundaries, where used;
-   - errors and nil output, including typed business rejections and client-facing mappings where used;
-   - serialization/import boundaries and protocol compatibility, including protobuf where used;
-   - transactions, idempotency, and sharding keys where used, plus cancellation, goroutine ownership, and external failures;
-   - focused tests for new or changed branches.
-6. Review changed Go business logic for correct error propagation, context handling across I/O, cancellation and deadlines, goroutine ownership, bounded concurrency, shared-state safety, and tests for distinct behavior. Use only Go APIs supported by `go.mod`; report behavioral defects or project-rule violations, not preferences about syntax, package layout, or style.
-7. Apply GoFrame v2 checks only where the changed path uses the framework: verify request parsing and routing, service registration, ORM/query and transaction behavior, and generated-code boundaries against this repository's actual conventions and configuration. Generic GoFrame advice does not override `AGENTS.md`; in particular, do not prescribe a different `logic/`/`service/` layout or blanket error API.
-8. When feasible, run focused verification without modifying tracked files. Inspect or create a temporary worktree at the selected target snapshot when the current checkout does not match the reviewed endpoint; never switch the user's checkout just to test a range. Start with focused checks on changed packages, following the target repository's test commands and isolation requirements; widen only when cross-package behavior warrants it. Report exact commands and results; label checks that could not run.
-9. The coordinator checks every proposed finding against the fixed diff and the finding standard, rejects false positives, and reports the reviewer's verification results. Treat confirmed critical or important findings as blockers for ongoing implementation; return them to the implementation owner and review the repaired delta before proceeding. This remains a read-only workflow: do not edit, stage, commit, push, or merge.
+1. **Resolve scope first.** Record the checkout, branch, `HEAD`, and worktree status. Resolve exactly one input mode and immutable endpoints:
+   - **PR**: resolve actual base, head, and `merge-base`; review `merge-base...head`.
+   - **Single commit `C`**: resolve `C` and its first parent `C^1`; review `C^1...C` (note first-parent use for merges unless another parent is given).
+   - **Commit range `A..B`**: verify `A` is an ancestor of `B`; review `A...B` and list commits with `A..B`. Stop if non-ancestral and ask for a baseline.
+   - **Branch comparison (`base -> target`)**: compute `merge-base`; review `merge-base...target`.
+   - **Working-tree / pre-commit** *(only when explicitly requested)*: record `HEAD` as immutable base and review `git status -sb`, `git diff HEAD`, and untracked files in scope.
+   If refs or mode are ambiguous, stop and ask. Never silently substitute a default branch or mix uncommitted changes into a commit/PR review.
+
+2. **Gather authoritative context.** Read repository instructions (`AGENTS.md`), commit/PR descriptions, and any referenced specs. For large diffs mixing generated code (e.g., GoFrame DAO/DO/entity, `*.pb.go`, mocks) with hand-written code, partition them so review depth focuses on hand-written production code and migrations while checking generated files for schema/contract alignment.
+
+3. **Dispatch one independent reviewer.** Send a compact, self-contained brief with repo path, mode, immutable endpoints, exact diff command, concise change summary, authoritative doc paths, read-only rules, and finding format. Do not pass full conversation history. The reviewer works alone without further delegation. (If this agent is already the assigned reviewer, execute locally; if delegation is unavailable, review locally and state that limitation.)
+
+4. **Trace real production paths.** Trace every suspected defect from an actual production entry point (HTTP/RPC handler, worker, consumer, cron job, or CLI command) through the repo's modules to persistence and external dependencies. Internal helper misuse unreachable from production is not a defect.
+
+5. **Check behavior, data integrity, and boundaries:**
+   - **Errors & contracts**: error propagation, nil outputs, typed business rejections vs system faults, client-facing error mapping, and serialization/wire compatibility.
+   - **Concurrency & I/O**: context propagation, cancellation/deadlines, goroutine ownership, bounded concurrency, shared-state safety, and external failure handling.
+   - **Transactions, queries & storage**: transaction boundaries, idempotency, sharding keys, `ON CONFLICT`/upsert targets vs real unique constraints, monotonic & collation-safe sort/cursor keys, and **multi-query filter symmetry** (cursor/lookup queries applying the same owner/tenant/visibility predicates as the main query).
+   - **Store & lifecycle symmetry**: when a table or store changes ownership, retention, or exclusion rules, verify its paired write, read, delete, reconcile, and inspection paths stay consistent.
+   - **Migrations & schema** *(when included in the delta)*: idempotency, index alignment with live `WHERE`/`ORDER BY` clauses, and non-transactional SQL effects (such as sequence updates outside rollback).
+   - **Build & dependency hygiene** *(when files are added/moved or `go.mod` changes)*: verify production binaries do not link test packages (`testing`, test frameworks) or unused drivers (`go list -deps .`), and verify removed `replace` forks do not drop required patches.
+
+6. **Apply GoFrame v2 checks** *(only where the changed path uses GoFrame)*: request parsing and routing, service registration, ORM/transaction context propagation, generated-file boundaries, and uncached metadata/catalog reflection (such as `db.Tables(ctx)`) on request hot paths.
+
+7. **Run focused read-only verification:**
+   - Use a temporary worktree if the checkout does not match the target endpoint; never switch the user's branch.
+   - Run focused checks on affected packages (`go build`, `go vet`, targeted `go test`, `go list -deps .` when relevant) following repository test rules.
+   - Clearly separate **verified locally** from **blocked by environment/sandbox** (external DB/cache, loopback sockets). If a read-only focused test fails solely because the host sandbox blocks local loopback test DB/cache sockets, retry that test command once with the host's unsandboxed execution option (when supported) before reporting it as blocked. Never treat skipped tests as proof of safety.
+   - For **follow-up reviews**, report carry-over status (`Resolved` / `Still open`) for each prior finding before listing new findings.
+
+8. **Coordinator verification.** Check every proposed finding against the fixed diff and Finding Standard, drop false positives, and report verification results. Treat confirmed P0/P1 findings as blockers.
 
 ## Finding Standard
 
-Report a finding only when all of the following are true:
+Report a P0/P1/P2 finding only when all are true:
+- Introduced by the delta, or the delta makes a previously safe path unsafe.
+- Has an exact head `file:line`.
+- Reachable from a real production path with a concrete trigger or reproduction.
+- Not already proven safe by existing tests.
 
-- It is in the PR delta or the delta makes a previously safe path unsafe.
-- It has a precise head `file:line`.
-- A real call or data path reaches it.
-- A trigger condition or reproduction is concrete.
-- Existing tests do not already prove the behavior safe.
+Do not report style preferences, theoretical nil risks, broad refactors, or pre-existing unrelated defects as findings.
 
-Do not report style preferences, broad refactors, theoretical nil risks, or pre-existing defects as PR findings.
+## Merge Readiness
+
+When asked whether a change or PR can merge (or in an explicit pre-merge review):
+1. Check required host CI and branch policies (e.g., `gh pr checks`, `az repos pr policy list --id <pr>`).
+2. Report policy status alongside findings. Mark **merge-ready** only when required policies pass and no P0/P1 findings remain; otherwise mark **not merge-ready** and name the failing or pending checks.
 
 ## Output
 
-State the selected review mode, resolved endpoints/merge-base, and exact diff command first. For every P0/P1/P2 finding provide the priority, exact `file:line`, changed-hunk evidence, production path, trigger/reproduction, impact, focused fix direction, and test gap. If none meet the standard, say `No actionable findings`, then list checked paths and verification limitations. Do not use an absence of local test execution as evidence that no issue exists.
+State the review mode, resolved endpoints/`merge-base`, and exact diff command first. On follow-up reviews, list carry-over status of prior findings next. For each P0/P1/P2 finding provide: priority, exact `file:line`, changed-hunk evidence, production path, trigger/reproduction, impact, focused fix direction, test gap, new vs regression, merge-blocking status, and benefit vs cost. If none meet the standard, state `No actionable findings` and list checked paths plus verification limitations. Optionally add a brief, non-blocking **Cleanup Notes** section only for concrete dead code or half-migrated compatibility cruft introduced by the delta.

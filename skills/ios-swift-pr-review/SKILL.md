@@ -1,95 +1,109 @@
 ---
 name: ios-swift-pr-review
-description: Run evidence-backed, read-only reviews of iOS Swift changes supplied as a pull request, commit, commit range, staged changes, or working-tree changes. Trace runtime and contract regressions using the target repository's AGENTS.md, architecture, dependencies, and verification workflow.
+description: Read-only, evidence-backed review of iOS Swift changes for reachable runtime and contract regressions. Use when asked to review an iOS Swift/SwiftUI pull request, commit, commit range, branch comparison, staged changes, or working-tree changes.
 ---
 
 # iOS Swift PR Review
 
-Review the selected change delta, not an isolated method. Report only regressions introduced by that delta that can occur through a real app, background, or testable integration path. Choose checks by changed behavior and risk; no fixed quota of hypotheses, experiments, screenshots or test suites is required. Produce a human review, not review JSON or provider comments.
+Review the selected change delta, not an isolated method. Report only regressions the delta introduces, or paths it makes unsafe, that a real app, background, or testable integration path can reach. Scale depth to the delta's risk; no fixed quota of hypotheses, agents, screenshots or test suites applies. Produce a human review, not review JSON or provider comments.
 
 ## Authority and Workspace Safety
 
-- Resolve the target repository from the request, PR metadata and checkout remotes. Ask only when the target remains ambiguous; do not infer a repository from this skill's installation path.
-- Read the target repository's root `AGENTS.md`, applicable parent/control-repository instructions and any scoped `AGENTS.md` for changed paths. Follow their links to architecture, conventions, requirements and verification documents only as relevant. Project-specific rules belong there, not in this skill.
-- Record checkout, branch, HEAD, worktree status and any relevant submodule state before inspection. Preserve pre-existing changes; do not reset, switch branches, regenerate dependencies or create commits.
-- Discover workspace/project, schemes, deployment target, Swift mode, dependency manager, lockfiles, generated-source ownership and protocol source from repository instructions and build configuration. Do not assume names, paths, locale sets, frameworks, a submodule layout or a particular dependency manager. If `AGENTS.md` is absent or silent, use checked-in documentation/configuration and state consequential assumptions.
-- Before builds/tests, inspect the applicable dependency inputs and lockfiles. Use the repository's documented workspace/project, cache, signing and package-resolution settings; preserve locked versions and avoid routine dependency updates. Generated artifacts are reviewed through their authoritative sources and documented generation checks; do not hand-edit them.
+- Read-only: preserve pre-existing changes; do not edit tracked files, reset, switch branches, stage, commit, push, regenerate dependencies or hand-edit generated artifacts.
+- Resolve the target repository from the request, PR metadata and checkout remotes; ask only when it remains ambiguous. This skill's installation path never identifies the target.
+- Read the target repository's root `AGENTS.md`, applicable parent/control-repository instructions and scoped `AGENTS.md` for changed paths, then follow their links to architecture, conventions, requirements and verification docs as relevant. Repository rules override this skill and any companion skill.
+- Discover workspace/project, schemes, deployment target, Swift language mode, dependency manager, lockfiles, generated-source ownership and protocol source from repository instructions and build configuration rather than assuming names, paths, locales, frameworks or layout. When `AGENTS.md` is absent or silent, use checked-in docs/config and state consequential assumptions.
 
 ## Workflow
 
-1. Resolve and record the review range before inspecting code:
-   - For a PR, resolve its base, head, and merge-base; review `merge-base...head`. Never assume the default branch is the base.
-   - For `review commit C`, resolve `C^1` and `C`; review `C^1...C`. For a merge commit, state that the first parent was used unless the user supplies another parent.
-   - For `review A..B`, resolve both commits and require `A` to be an ancestor of `B`; review `A...B` and list commits with `A..B`. If they are not ancestral, stop and ask for an explicit base or permission to use their merge-base. Do not silently review an unrelated range.
-   - For `review since F`, resolve `F` and `HEAD`; review `F...HEAD` only after reporting the chosen merge-base.
-   - For `review staged changes`, inspect only `git diff --cached`; record `HEAD` as the index baseline and do not include unstaged or untracked files.
-   - For `review uncommitted changes` or `review working tree`, inspect both `git diff --cached` and `git diff`, then inspect every untracked file listed by `git status --short`. Record staged, unstaged, and untracked scope separately; `git diff HEAD` alone is insufficient because it omits untracked files.
-   - For `review unstaged changes`, inspect `git diff` and report staged or untracked files as excluded unless the user expands scope.
-   - If the user supplies both a commit range and working-tree changes without saying whether they are additive, ask before reviewing.
-   Record resolved base, head, merge-base, commit list, and exact diff command in the review.
-2. Read `AGENTS.md`, the PR description or commit message, and the owning task/specification. Derive the required behavior independently of the author’s explanation and tests. Resolve current task acceptance criteria when they materially determine scope; distinguish authoritative requirements from the author’s acceptance report. Attribute findings to changed hunks; separate pre-existing context. Before the detailed pass, identify the consequential risks and invariants using the guidance below.
-3. Trace each suspected defect from a real entry point: app launch, scene/app delegate, the repository's root router, view-controller action, delegate/data source, notification, stream, timer, network completion, background task, or persisted-state restore. A direct call to an internal helper is not production-path evidence.
-4. Check changed behavior and applicable integration boundaries:
-   - UIKit/SwiftUI ownership, view-controller containment, existing XIB/Storyboard outlets, presentation/dismissal, navigation, accessibility and main-thread UI work;
-   - Swift concurrency, `Task`/timer/stream cancellation, stale-result suppression, Rx disposal, retain cycles, and lifecycle ownership;
-   - request construction, response/outcome decoding, typed business rejection versus system/transport failure, request IDs, retries, and user-facing error presentation;
-   - generated-source/import boundaries, source protocol revisions, wire compatibility and dependency lockfile discipline according to the repository;
-   - localization through the repository's lookup/formatting mechanism across its supported locales, privacy disclosures and state reconciliation after app backgrounding, relaunch or concurrent actions;
+1. **Resolve scope.** Record checkout, branch, `HEAD`, worktree status and relevant submodule state, then resolve exactly one input mode:
+   - **PR**: resolve its actual base, head and merge-base; review `merge-base...head`. Never assume the default branch is the base.
+   - **Commit `C`**: review `C^1...C`; for a merge commit, state that the first parent was used unless the user supplies another.
+   - **Range `A..B`**: require `A` to be an ancestor of `B`; review `A...B` and list commits with `A..B`. If not ancestral, stop and ask for an explicit base or permission to use their merge-base.
+   - **Branch comparison (`base -> target`)** or **since `F`** (target = `HEAD`): compute and report the merge-base, then review `merge-base...target`.
+   - **Staged**: inspect only `git diff --cached` with `HEAD` as baseline; exclude unstaged and untracked files.
+   - **Unstaged**: inspect `git diff`; report staged and untracked files as excluded unless the user expands scope.
+   - **Uncommitted / working tree**: inspect `git diff --cached`, `git diff`, and every untracked file from `git status --short`, recording each scope separately (`git diff HEAD` alone omits untracked files).
+
+   If refs or mode are ambiguous, or the user supplies both a range and working-tree changes without saying whether they combine, stop and ask. Record base, head, merge-base, commit list and exact diff command.
+2. **Derive requirements and risks.** Read the PR description or commit messages and the owning task/specification. Derive required behavior independently of the author's explanation and tests, distinguishing authoritative acceptance criteria from the author's acceptance report. Attribute findings to changed hunks, separate pre-existing context, and state the leading risks briefly (see Risk-Directed Review).
+3. **Trace from real entry points.** Follow each suspected defect from app launch, `App`/`Scene` or scene/app delegate, the repository's root router, a UIKit action or delegate/data source, a SwiftUI action, gesture, `.task`, `.onAppear`, `.onChange` or `.onReceive`, `scenePhase` or `onOpenURL`, notification, stream, timer, network completion, background task or persisted-state restore. A direct call to an internal helper is not production-path evidence.
+4. **Check changed behavior at its boundaries**, Swift semantics included:
+   - UI ownership, presentation/dismissal, navigation, accessibility, and `@MainActor`/main-queue correctness at UI boundaries, plus the matching UI Technology Checks subsection;
+   - Swift concurrency, deterministic `Task`/timer/stream cancellation, stale-result suppression, Combine/Rx subscription lifetime, capture semantics, retain cycles, lifecycle ownership and value/reference mutation safety;
+   - data-race safety per the target's Swift language mode: in Swift 6 mode, scrutinize escape hatches the delta adds (`@unchecked Sendable`, `nonisolated(unsafe)`, `@preconcurrency`, `MainActor.assumeIsolated`, `Task.detached`); in Swift 5 mode, the compiler does not enforce isolation, so trace shared mutable state by hand;
+   - request construction, response/outcome decoding, typed business rejection versus system/transport failure, error propagation, request IDs, retries and user-facing error presentation;
+   - generated-source/import boundaries, source protocol revisions, wire compatibility and lockfile discipline per the repository;
+   - localization through the repository's lookup/formatting mechanism across supported locales, privacy disclosures, availability against the deployment target, and state reconciliation after backgrounding, relaunch or concurrent actions;
    - focused XCTest/Swift Testing coverage for consequential changed branches and races.
-5. Apply Swift checks only to changed behavior: ownership and capture semantics, `@MainActor`/main-queue correctness at UI boundaries, error propagation, deterministic cancellation, value/reference mutation safety, and availability consistent with the deployment target. Do not turn style preferences into findings.
-6. Select proportionate verification using the guidance below, without modifying tracked files. Resolve material uncertainties before expanding test scope; report exact commands, results and unexecuted checks.
+5. **Verify proportionately** (see Proportionate Verification), resolving material uncertainties before widening test scope.
+6. **Report** per Output. The review is complete when every changed behavior/file group is either inspected or disclosed as a coverage gap, and every material hypothesis is confirmed, ruled out or unresolved with its evidence or gap.
 
 ## Risk-Directed Review and Counterexamples
 
-- Prioritize by user impact and likelihood, especially changed ownership, persistence, authentication, concurrency, and boundaries between modules. State the leading risks briefly before the detailed pass; scale the depth to the delta rather than imposing a fixed number of hypotheses or agents.
-- For consequential changed behavior, derive a concrete counterexample from the required invariant before relying on the author's tests: real entry point, triggering input/event order and observable failure. Try to disprove it through guards, callers, base behavior and relevant assertions. A passing test rules out only the trigger/interleaving it exercises; fixtures may repeat the implementation's mistaken assumption.
-- Trace sequences across owners, not only individual functions: for example failure → back → reopen → edit → retry, or cancellation/account change while a response is suspended. Choose sequences suggested by the changed code. Include navigation, busy state, local input, persisted state and delayed callbacks where they interact.
-- If existing evidence leaves a consequential trigger/interleaving unresolved, use the smallest discriminating check: a targeted existing test, controlled delay/failure injection or temporary reproduction through the actual caller. A private-helper test alone does not establish reachability. Keep experiments in scratch copies or supported overlays outside the reviewed checkout. If evidence already resolves the hypothesis, no new experiment is needed; if a check is infeasible, keep it unresolved and state the limit.
-- When changed client behavior depends on server semantics, inspect the relevant source contract and available owning server implementation at a recorded revision. Verify assumptions such as version advancement, retry effects, partial success and resource identity. Matching generated files prove schema consistency, not matching behavior. Distinguish source inspection, fixture tests and real cross-end evidence; keep this check bounded to the assumptions the delta uses.
-- For nontrivial deltas, update a compact ledger as evidence is read: inspected behavior/file groups, material hypotheses and their status — confirmed, ruled out or unresolved — with supporting evidence or the remaining gap. Record truncated/unread relevant ranges immediately, then fetch them or disclose the coverage gap; a file inventory is not proof of inspection. Generated files may be checked through authoritative sources and generation checks; identify that coverage method.
-- On a re-review, re-resolve the range and revisit unresolved or weakly supported hypotheses. Reuse still-valid checks from the same revision with clear attribution; rerun only when the new hypothesis, code or environment warrants it. Earlier “no findings” is not evidence against a new hypothesis.
+- Prioritize by user impact and likelihood, especially changed ownership, persistence, authentication, concurrency and module boundaries.
+- For consequential changed behavior, derive a concrete counterexample from the required invariant before relying on the author's tests: real entry point, triggering input/event order and observable failure. Try to disprove it through guards, callers, base behavior and assertions. A passing test rules out only the trigger/interleaving it exercises; fixtures may repeat the implementation's mistaken assumption.
+- Trace sequences across owners, not only functions: e.g. failure → back → reopen → edit → retry, or cancellation/account change while a response is suspended. Choose sequences the changed code suggests, including navigation, busy state, local input, persisted state and delayed callbacks where they interact.
+- When evidence leaves a consequential trigger unresolved, run the smallest discriminating check: a targeted existing test, controlled delay/failure injection or temporary reproduction through the actual caller (a private-helper test alone does not establish reachability). Keep experiments in scratch copies or supported overlays outside the reviewed checkout. If a check is infeasible, keep the hypothesis unresolved and state the limit.
+- When client behavior depends on server semantics, inspect the source contract and available owning server implementation at a recorded revision, verifying only the assumptions the delta uses (version advancement, retry effects, partial success, resource identity). Matching generated files prove schema consistency, not matching behavior; distinguish source inspection, fixture tests and real cross-end evidence.
+- For nontrivial deltas, keep a compact ledger as evidence is read: inspected behavior/file groups and material hypotheses with status. Record truncated or unread relevant ranges immediately, then fetch them or disclose the gap; a file inventory is not proof of inspection. Generated files may be covered through authoritative sources and generation checks; name that method.
+- On a re-review, re-resolve the range, report each prior finding as `Resolved` or `Still open` before new findings, and revisit unresolved or weakly supported hypotheses. Reuse still-valid checks from the same revision with attribution; an earlier "no findings" is not evidence against a new hypothesis.
 
-## SwiftUI Changes Only
+## UI Technology Checks
 
-Apply this section only when the delta changes SwiftUI behavior or its state/hosting integration. Select relevant risks; UIKit-only changes do not trigger it.
+Apply each subsection only when the delta changes that technology's behavior; a mixed delta uses both. These prompts use the same Finding Standard and add no mandatory test matrix or migration.
 
-- **State and identity:** trace owned versus injected state, intentional one-time seeds versus changing parent inputs, and view/list identity across insertion, reordering or account changes. Look for stale input, unintended resets or state attached to the wrong item.
+### UIKit changes
+
+- **Lifecycle and containment:** view-controller containment, appearance callbacks, delegate/data-source retention and teardown of observers, timers and work started by the controller.
+- **Interface resources:** existing XIB/Storyboard outlets, actions and identifiers stay connected when views or classes change.
+
+### SwiftUI changes
+
+- **Ownership:** a view-created `ObservableObject` held by `@ObservedObject` instead of `@StateObject` loses state on parent re-render; `@State` holding an `@Observable` object still re-runs its initializer expression on every view `init` (repeating side effects inside `init`); a missing `@EnvironmentObject` or non-optional `@Environment(T.self)` on any reachable path crashes at runtime; `@State` seeded from parent input ignores later changes unless one-time seeding is intended.
+- **State and identity:** trace owned versus injected state and view/list identity across insertion, reordering or account changes. Look for stale input, unintended resets or state attached to the wrong item.
+- **Update threading:** UI-observed state mutations (`ObservableObject`/`@Published` and `@Observable` properties) must happen on the main actor.
+- **Observation tracking and migration** *(when using or migrating to `@Observable`)*: check that UI-read state is not hidden behind `@ObservationIgnored` or untracked storage, and that migrating off `ObservableObject` does not break `$property`/Combine `sink` subscriptions, `objectWillChange` hooks, or nested-object update propagation.
+- **Re-run work:** side effects, requests or expensive computation in `body` or a view `init` repeat on every render.
 - **Async lifecycle:** trace `.task`, `.task(id:)` and appearance-driven work through re-entry, changed inputs and cancellation; check duplicate effects and late results overwriting newer state.
-- **Navigation and presentation:** reconcile paths, selection and presentation bindings through back, dismissal, reopen and supported restoration; check stale destinations or lost edits.
+- **Navigation and presentation:** reconcile paths, selection and presentation bindings through back, dismissal, reopen and supported restoration; check stale destinations, lost edits, competing `.sheet`/`.alert` modifiers on one view and stale `.sheet(item:)` items.
+- **Localization:** `Text` localizes `LocalizedStringKey` literals, not `String` variables; check new user-facing strings reach the repository's localization path.
 - **UIKit integration:** follow representable creation/update/teardown, Coordinator and hosting ownership, and both directions of state propagation; check missing updates, lingering work or feedback loops.
-
-Use the same reachable-trigger and evidence standard as other findings. Property-wrapper preferences or modernization alone are not defects; these prompts add no mandatory test matrix or migration.
 
 ## Conditional Companion Checks
 
-- Use an available UIKit or SwiftUI companion skill when it adds relevant implementation guidance or repository instructions require it. Apply it only to the corresponding UI technology; repository rules override companion conventions.
-- Use an iOS Simulator debugger skill only when runtime reproduction, UI inspection, or logs are needed; do not launch the app merely to make a speculative finding.
-- Use protocol or backend review guidance only when the PR changes source protocol definitions, generated artifacts, or a cross-repository contract. Do not hand-edit generated Swift protobuf solely to satisfy a review preference.
-- Use a design/spec reviewer only when a PRD, RFC, acceptance criteria, or product decision materially governs the change.
-
-## Finding Standard
-
-Report a finding only when all of the following are true:
-
-- It is in the PR delta, or the delta makes a previously safe path unsafe.
-- It has a precise head `file:line`.
-- A real runtime or data path reaches it.
-- A trigger condition or reproduction is concrete.
-- Existing tests do not already prove the behavior safe.
-
-Do not report broad refactors, optional modernization, theoretical retain cycles, generic force-unwrap concerns, or pre-existing defects as PR findings.
-
-## Output
-
-Lead with the resolved range and exact diff command. For each P0/P1/P2 finding, give priority, head `file:line`, changed-hunk evidence, reachable path, trigger, impact, focused fix and test gap. If none qualify, say `No actionable findings` and state coverage and limitations; this does not resolve outstanding hypotheses.
-
-For material hypotheses, use explicit confirmed/ruled-out/unresolved statuses with evidence or gaps; avoid ambiguous “not confirmed” conclusions. Keep this proportional: a short inline ledger is enough, with a separate report only when useful. Identify single-agent versus independent review. Separate newly executed checks from reused results at recorded revisions, and static reasoning, controlled tests, visual inspection and real integration. Include failures, skips and exclusions; test totals do not guarantee correctness.
+- Use an available UIKit or SwiftUI companion skill when it adds relevant implementation guidance or repository instructions require it, applied only to its UI technology.
+- Use an iOS Simulator debugger skill only when runtime reproduction, UI inspection or logs are needed to settle a hypothesis.
+- Use protocol or backend review guidance only when the delta changes source protocol definitions, generated artifacts or a cross-repository contract.
+- Use a design/spec reviewer only when a PRD, RFC, acceptance criteria or product decision materially governs the change.
 
 ## Proportionate Verification
 
-- Start with `git diff --check` and applicable repository static checks. For localized copy, check resource syntax, supported locale coverage, placeholders and fallbacks.
-- Prefer affected XCTest/Swift Testing methods first, then related recovery/boundary tests. Expand to classes or suites only for a concrete shared impact, failure or coverage gap, and explain why. A class may be the smallest useful selection when its tests are tightly coupled or finer selection is unavailable. Stop when the selected risk is resolved unless repository requirements demand more.
-- For material layout, typography, navigation or input-presentation changes, visually inspect a small representative set of affected screens/states against the governing design or expected behavior. Choose long text, text scaling, keyboard or failure states where the delta creates risk; do not require a device/locale matrix. Reuse suitable screenshots from the reviewed revision; capture new ones only when needed. Generated attachments and geometry assertions alone are not visual review. If inspection is unavailable, report the visual gap.
-- Use the repository's build entrypoint, reusable caches and an available compatible destination; record actual signing, Keychain or software-keyboard prerequisites. Preserve unrelated simulator settings and data.
-- Separate static reasoning, controlled tests, visual inspection and real integration. Report focused/full-suite results, failures, skips and deliberately excluded tests accurately; compilation, fixture success and test totals do not establish unexercised behavior.
-- Do not flag architecture merely because the app uses UIKit, SwiftUI, RxSwift, XIBs, CocoaPods or existing navigation conventions. Require a reachable regression or violation of an established repository contract.
+- Build and test the reviewed head. When the checkout differs from it, use a temporary `git worktree` outside the checkout instead of switching the user's branch, or state that verification was static only.
+- Start with `git diff --check` and applicable repository static checks. For localized copy, check resource syntax, supported-locale coverage, placeholders and fallbacks.
+- Before builds/tests, inspect dependency inputs and lockfiles, then use the repository's documented build entrypoint, workspace/project, caches, signing and package-resolution settings with locked versions and an available compatible destination. Record actual signing, Keychain or software-keyboard prerequisites; preserve unrelated simulator settings and data.
+- Prefer affected XCTest/Swift Testing methods first, then related recovery/boundary tests. Expand to classes or suites only for a concrete shared impact, failure or coverage gap, and say why; a class may be the smallest useful selection when its tests are tightly coupled or finer selection is unavailable. Stop when the selected risk is resolved unless repository requirements demand more.
+- For material layout, typography, navigation or input-presentation changes, visually inspect a small representative set of affected screens/states against the governing design or expected behavior, choosing long text, text scaling, keyboard or failure states where the delta creates risk; no device/locale matrix is required. Reuse suitable screenshots from the reviewed revision. Capture from a real entry point in the Simulator; SwiftUI previews, generated attachments and geometry assertions alone are not visual review; if inspection is unavailable, report the visual gap.
+
+## Finding Standard
+
+Report a finding only when all hold:
+
+- It is in the delta, or the delta makes a previously safe path unsafe.
+- It has a precise head `file:line`.
+- A real runtime or data path reaches it with a concrete trigger or reproduction.
+- Existing tests do not already prove the behavior safe.
+
+Priorities:
+
+- **P0**: crash, data loss/corruption, security/privacy or account-isolation breach, or purchase/billing error on a common path. Blocks merge.
+- **P1**: user-visible functional regression or broken repository/wire contract on a real path. Blocks merge.
+- **P2**: regression confined to an edge case, recoverable state or degraded experience. Non-blocking.
+
+Outside the standard: style preferences, broad refactors, optional modernization, theoretical retain cycles, generic force-unwrap concerns, pre-existing defects, and architecture questioned merely because the app uses UIKit, SwiftUI, Combine, RxSwift, XIBs, CocoaPods, `ObservableObject` rather than Observation, or existing navigation conventions. Architecture qualifies only through a reachable regression or a violated repository contract.
+
+## Output
+
+Lead with the input mode, resolved range and exact diff command; on a re-review, follow with prior-finding carry-over status. For each finding give priority, head `file:line`, changed-hunk evidence, reachable path, trigger, impact, focused fix and test gap. If none qualify, say `No actionable findings` with coverage and limitations; this does not resolve outstanding hypotheses.
+
+List material hypotheses as confirmed, ruled out or unresolved with evidence or gaps; a short inline ledger is enough. State single-agent versus independent review. Report exact verification commands and results, separating static reasoning, controlled tests, visual inspection and real integration, and separating newly executed checks from results reused at recorded revisions. Include failures, skips, exclusions and unexecuted checks; compilation, fixture success and test totals do not establish unexercised behavior.
