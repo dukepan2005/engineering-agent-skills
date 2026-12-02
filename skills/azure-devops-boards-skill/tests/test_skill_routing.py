@@ -24,6 +24,13 @@ class TaskBoardsOpsRoutingTests(unittest.TestCase):
         self.assertIn("use `composer2.5`", text)
         self.assertIn("reasoning-effort setting, so leave effort unset", text)
 
+    def test_antigravity_uses_gemini_4_hydrogen_low_or_flash_lite(self):
+        text = SKILL.read_text()
+
+        self.assertIn("On Antigravity", text)
+        self.assertIn("Gemini 4 Hydrogen Low", text)
+        self.assertIn("flash_lite", text)
+
 
 if __name__ == "__main__":
     unittest.main()

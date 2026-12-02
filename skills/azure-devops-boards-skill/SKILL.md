@@ -1,6 +1,6 @@
 ---
 name: azure-devops-boards-skill
-description: Safely create, inspect, update, comment on, and link Azure DevOps Boards work items using the locally authenticated Azure CLI. Use when Codex, Claude Code, Cursor, or another compatible host needs to manage Azure Boards Epics, Features, Stories, Tasks, Bugs, Markdown descriptions or comments, Sprint assignment, parent-child relations, blocking dependencies, or related links across any repository or Azure DevOps project. Also use when the to-spec, to-tickets, or implement skill needs to publish or update Azure DevOps work items. add-link accepts only parent, predecessor, and related work-item links. Branch, commit, and pull request artifacts are outside this helper; do not invent a branch-link command.
+description: Safely create, inspect, update, comment on, and link Azure DevOps Boards work items using the locally authenticated Azure CLI. Use when Codex, Claude Code, Cursor, Antigravity, or another compatible host needs to manage Azure Boards Epics, Features, Stories, Tasks, Bugs, Markdown descriptions or comments, Sprint assignment, parent-child relations, blocking dependencies, or related links across any repository or Azure DevOps project. Also use when the to-spec, to-tickets, or implement skill needs to publish or update Azure DevOps work items. add-link accepts only parent, predecessor, and related work-item links. Branch, commit, and pull request artifacts are outside this helper; do not invent a branch-link command.
 allowed-tools: Bash(sh *)
 ---
 
@@ -37,7 +37,11 @@ Code), make this call from within that same script rather than opening a
 second one. A host may use a named `task-boards-ops` agent when available, but
 named-agent configuration is not required. On Cursor, when isolated child
 execution is available, use `composer2.5` for the Boards child. It has no
-reasoning-effort setting, so leave effort unset.
+reasoning-effort setting, so leave effort unset. On Antigravity, spawn the
+Boards child with `Gemini 4 Hydrogen Low` when the spawn tool exposes explicit
+model selection; when `invoke_subagent` (or `run_workflow`'s `agent(...)`)
+accepts only tier enums, pass `TypeName: "self"`, `Role: "task-boards-ops"`,
+and `Model: "flash_lite"` (it has no separate effort parameter).
 
 The spawn instruction must be self-contained. Tell the child to use
 `$azure-devops-boards-skill` in the semantic role and name the exact operation
