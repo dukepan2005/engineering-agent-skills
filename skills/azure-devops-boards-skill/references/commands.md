@@ -47,6 +47,32 @@ For a default or unspecified iteration, omit `--iteration` and report the
 resolved iteration from the create result. For a specified iteration, pass
 that path and verify the create result matches it.
 
+## Manage iterations
+
+Read the project's iteration tree with each iteration's dates:
+
+```bash
+sh "$HELPER" iterations --organization "$AZURE_DEVOPS_ORG" --project "$AZURE_DEVOPS_PROJECT"
+```
+
+Create a Sprint at the project root and assign it to the team. Dates use
+`YYYY-MM-DD`, and the finish date may not precede the start. The helper
+validates first; repeat the identical command with `--apply` to write, then it
+read-back-verifies the dates and the team assignment:
+
+```bash
+sh "$HELPER" iteration-create --organization "$AZURE_DEVOPS_ORG" --project "$AZURE_DEVOPS_PROJECT" \
+  --team "$AZURE_DEVOPS_TEAM" --name Sprint_2026_S04 --start-date 2026-12-03 --finish-date 2026-12-16 [--apply]
+```
+
+Delete an iteration only after moving its work items. The helper refuses while
+any work item still references the path, and it read-back-verifies the delete:
+
+```bash
+sh "$HELPER" iteration-delete --organization "$AZURE_DEVOPS_ORG" --project "$AZURE_DEVOPS_PROJECT" \
+  --path 'P\Sprint_2024_S02' [--apply]
+```
+
 ## Use the commands
 
 ```bash

@@ -114,6 +114,87 @@ def sprint(args):
     return matches.pop()
 
 
+def _az_boards(args, *command):
+    line = ["az", "boards", *command, "--org", args.organization, "--project", args.project]
+    if command[:2] == ("iteration", "team"): line += ["--team", args.team]
+    result = subprocess.run(line + ["-o", "json"], capture_output=True, text=True)
+    if result.returncode: raise RuntimeError(result.stderr.strip() or "Azure Boards command failed.")
+    try:
+        return json.loads(result.stdout or "[]")
+    except json.JSONDecodeError as error:
+        raise RuntimeError("Azure CLI returned invalid JSON.") from error
+
+
+def project_iterations(args):
+    root = _az_boards(args, "iteration", "project", "list", "--depth", "3")
+    if not isinstance(root, dict): raise RuntimeError("Iteration query returned an invalid iteration tree.")
+    nodes = root.get("children") or []
+    if not isinstance(nodes, list): raise RuntimeError("Iteration query returned invalid children.")
+    result = []
+    for node in nodes:
+        if not isinstance(node, dict): raise RuntimeError("Iteration query returned an invalid node.")
+        parts = [part for part in str(node.get("path") or "").strip("\\").split("\\") if part and part != "Iteration"]
+        attributes = node.get("attributes") or {}
+        result.append({"path": "\\".join(parts), "nodePath": str(node.get("path") or ""), "name": node.get("name"),
+                       "identifier": node.get("identifier"),
+                       "startDate": attributes.get("startDate"), "finishDate": attributes.get("finishDate")})
+    return result
+
+
+def list_iterations(args):
+    emit(project_iterations(args))
+
+
+def _iso_date(value, label):
+    try:
+        return date.fromisoformat(value)
+    except (TypeError, ValueError) as error:
+        raise RuntimeError(f"{label} must use YYYY-MM-DD.") from error
+
+
+def iteration_create(args):
+    start, finish = _iso_date(args.start_date, "Start date"), _iso_date(args.finish_date, "Finish date")
+    if finish < start: raise RuntimeError("Finish date precedes start date.")
+    path = f"{args.project}\\{args.name}"
+    if not args.apply:
+        emit({"mode": "validated", "path": path, "startDate": start.isoformat(), "finishDate": finish.isoformat()})
+        return
+    existing = [item for item in project_iterations(args) if item.get("path") == path]
+    if len(existing) > 1: raise RuntimeError("Multiple iterations match the requested path.")
+    if existing:
+        if any(str(existing[0].get(key))[:10] != value for key, value in (("startDate", start.isoformat()), ("finishDate", finish.isoformat()))):
+            raise RuntimeError("Iteration already exists with different dates.")
+    else:
+        _az_boards(args, "iteration", "project", "create", "--name", args.name, "--start-date", start.isoformat(), "--finish-date", finish.isoformat())
+        existing = [item for item in project_iterations(args) if item.get("path") == path]
+        if len(existing) != 1: raise RuntimeError("Created iteration did not read back.")
+        if any(str(existing[0].get(key))[:10] != value for key, value in (("startDate", start.isoformat()), ("finishDate", finish.isoformat()))):
+            raise RuntimeError("Iteration dates did not persist as requested.")
+    identifier = existing[0].get("identifier")
+    if not identifier: raise RuntimeError("Iteration has no identifier.")
+    _az_boards(args, "iteration", "team", "add", "--id", identifier, "--team", args.team)
+    assigned = _az_boards(args, "iteration", "team", "list", "--query", "[].path")
+    if not isinstance(assigned, list) or path not in assigned: raise RuntimeError("Iteration was not assigned to the team.")
+    emit({"mode": "applied", "path": path, "identifier": identifier, "startDate": start.isoformat(), "finishDate": finish.isoformat()})
+
+
+def iteration_delete(args):
+    path = args.path.strip().lstrip("\\")
+    if not path or path == args.project: raise RuntimeError("Refusing to delete the project root.")
+    client, _ = connect(args)
+    ids = client.sprint_item_ids(path)
+    if ids: raise RuntimeError(f"Iteration still has work items: {ids}. Move them first.")
+    if not args.apply:
+        emit({"mode": "validated", "path": path, "workItems": 0}); return
+    node = next((item for item in project_iterations(args) if item.get("path") == path), None)
+    if node is None: raise RuntimeError(f"Iteration {path!r} was not found.")
+    node_path = node.get("nodePath")
+    if not node_path: raise RuntimeError("Iteration tree returned no node path.")
+    _az_boards(args, "iteration", "project", "delete", "--path", node_path, "--yes")
+    if [item for item in project_iterations(args) if item.get("path") == path]: raise RuntimeError("Iteration still exists after delete.")
+    emit({"mode": "applied", "deleted": path})
+
+
 class AzureClient:
     """Adapter over the Azure SDK: the single home for Boards transport.
 
@@ -931,6 +1012,9 @@ def connection(parser, team=False):
 def parser():
     root = argparse.ArgumentParser(description=__doc__); commands = root.add_subparsers(required=True)
     current = commands.add_parser("current-sprint"); connection(current, True); current.set_defaults(run=lambda a: print(sprint(a)))
+    iter_list = commands.add_parser("iterations", help="list team iterations with dates"); connection(iter_list, True); iter_list.set_defaults(run=list_iterations)
+    iter_create = commands.add_parser("iteration-create"); connection(iter_create, True); iter_create.add_argument("--apply", action="store_true"); iter_create.add_argument("--name", required=True); iter_create.add_argument("--start-date", required=True); iter_create.add_argument("--finish-date", required=True); iter_create.set_defaults(run=iteration_create)
+    iter_delete = commands.add_parser("iteration-delete"); connection(iter_delete); iter_delete.add_argument("--apply", action="store_true"); iter_delete.add_argument("--path", required=True); iter_delete.set_defaults(run=iteration_delete)
     inventory = commands.add_parser("sprint-inventory", help="read all current Sprint items and predecessors"); connection(inventory, True); inventory.set_defaults(run=sprint_inventory)
     show = commands.add_parser("show"); connection(show); show.add_argument("--id", type=int, required=True); show.add_argument("--full", action="store_true", help="emit the full Azure JSON"); show.set_defaults(run=show_item)
     search = commands.add_parser("search", help="read-only project-scoped search by title")

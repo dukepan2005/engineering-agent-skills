@@ -5,6 +5,7 @@ An [Agent Skills](https://agentskills.io/) package for safely managing Azure Dev
 It provides a shared, project-neutral implementation for:
 
 - Reading work items and the current team Sprint
+- Listing, creating, and deleting project iterations (Sprints)
 - Searching work items by title within one explicitly selected project; the returned result count is capped with `$top`, quoted/control-character keywords are rejected, and missing IDs in summary read-back cause failure
 - Creating Epics, Features, User Stories, Tasks, and Bugs
 - Updating descriptions, workflow states, and iterations
@@ -164,6 +165,6 @@ The Skill description explicitly covers `/to-spec`, `/to-tickets`, `/implement`,
 
 ## Scope
 
-This Skill intentionally does not define a project's product workflow. It does not decide which Sprint, state, tags, hierarchy, or dependency graph is correct. It also does not create iterations or artifact links such as branches and commits. Keep those decisions in repository instructions and extend the Skill deliberately if reusable support is needed.
+This Skill intentionally does not define a project's product workflow. It does not decide which Sprint, state, tags, hierarchy, or dependency graph is correct. Its iteration commands list, create, and delete project Sprints only when the caller supplies the exact names and dates, and deletion is refused while work items still reference the path. It does not create artifact links such as branches and commits. Keep those decisions in repository instructions and extend the Skill deliberately if reusable support is needed.
 
 See [`references/azure-boards-api.md`](references/azure-boards-api.md) for the endpoint and relation mapping used by the helper.
