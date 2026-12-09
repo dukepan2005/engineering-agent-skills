@@ -583,6 +583,10 @@ def show_item(args):
           "title": fields.get("System.Title"), "relations": _relation_summary(item)})
 
 
+def _tag_set(value):
+    return frozenset(tag.strip() for tag in value.split(";") if tag.strip())
+
+
 def _evaluate(item, expectation, phase, *, check_relation=True, check_description=True):
     if check_description and expectation.description is not None:
         try:
@@ -598,6 +602,8 @@ def _evaluate(item, expectation, phase, *, check_relation=True, check_descriptio
         if field == "System.AssignedTo" and isinstance(value, str):
             identity_name = actual.get("uniqueName") if isinstance(actual, dict) else actual
             matches = isinstance(identity_name, str) and identity_name.casefold() == value.casefold()
+        if field == "System.Tags" and isinstance(value, str) and isinstance(actual, str):
+            matches = _tag_set(actual) == _tag_set(value)
         if not matches:
             requested = json.dumps(value, ensure_ascii=False)
             returned = json.dumps(actual, ensure_ascii=False)
@@ -859,7 +865,7 @@ def update(args):
             if tag not in merged:
                 merged.append(tag)
         tag_value = "; ".join(merged)
-        document.append(op(cls, "add", "/fields/System.Tags", tag_value))
+        document.append(op(cls, "replace" if existing else "add", "/fields/System.Tags", tag_value))
         expected["System.Tags"] = tag_value
     if len(document) == 1: raise RuntimeError("Specify a field to update.")
     expectation = Expectation(fields=expected, multiline_formats=expected_formats, description=text)

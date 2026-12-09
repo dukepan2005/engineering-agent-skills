@@ -302,6 +302,38 @@ class UpdateCommandTests(unittest.TestCase):
         self.assertEqual(out["mode"], "applied")
         self.assertEqual(fake.applies, 1)
 
+    def test_tags_update_merges_without_duplicating_existing_tags(self):
+        fake = self._seeded()
+        fake.items[42]["fields"]["System.Tags"] = "FlowCoach; SwiftUI"
+        args = parser().parse_args([
+            "update", "--organization", ORG, "--project", PROJECT,
+            "--id", "42", "--tags", "ready-for-agent", "--apply",
+        ])
+        out = _run(update, fake, args)
+        self.assertEqual(out["mode"], "applied")
+        self.assertEqual(fake.read(42)["fields"]["System.Tags"],
+                         "FlowCoach; SwiftUI; ready-for-agent")
+        self.assertEqual(fake.applies, 1)
+
+    def test_tags_update_accepts_azure_normalized_order(self):
+        class ReorderedTags(FakeClient):
+            def apply(self, document, target):
+                item_id = super().apply(document, target)
+                tags = self.items[item_id]["fields"]["System.Tags"].split("; ")
+                self.items[item_id]["fields"]["System.Tags"] = "; ".join(reversed(tags))
+                return item_id
+
+        fake = ReorderedTags.with_item(42, rev=3)
+        fake.items[42]["fields"]["System.Tags"] = "FlowCoach; SwiftUI"
+        args = parser().parse_args([
+            "update", "--organization", ORG, "--project", PROJECT,
+            "--id", "42", "--tags", "ready-for-agent", "--apply",
+        ])
+        out = _run(update, fake, args)
+        self.assertEqual(out["mode"], "applied")
+        self.assertEqual(fake.read(42)["fields"]["System.Tags"],
+                         "ready-for-agent; SwiftUI; FlowCoach")
+
     def test_bug_fields_update_as_markdown(self):
         fake = FakeClient.with_item(42, rev=3, item_type="Bug")
         out = _run(update, fake, self._args(

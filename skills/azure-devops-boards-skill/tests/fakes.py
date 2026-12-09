@@ -56,7 +56,7 @@ class FakeClient:
             if o.op == "remove" and o.path.startswith("/relations/"):
                 del item["relations"][int(o.path.rsplit("/", 1)[-1])]
                 continue
-            if o.op != "add":
+            if o.op not in ("add", "replace"):
                 continue
             if o.path.startswith("/fields/"):
                 key = o.path[len("/fields/"):]
