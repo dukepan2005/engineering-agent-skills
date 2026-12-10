@@ -23,7 +23,7 @@ class InventoryTests(unittest.TestCase):
                 return {'id': 2, 'fields': {'System.State': 'Closed'}}
         output = io.StringIO()
         with patch.object(module, 'sprint', return_value='P\\S'), patch.object(module, 'connect', return_value=(Client(), None)), contextlib.redirect_stdout(output):
-            module.sprint_inventory(SimpleNamespace())
+            module.sprint_inventory(SimpleNamespace(iteration=None))
         result = json.loads(output.getvalue())
         self.assertEqual(result['items'][0]['state'], 'Active')
         self.assertEqual(result['predecessors'][0]['state'], 'Closed')
@@ -34,7 +34,28 @@ class InventoryTests(unittest.TestCase):
             def read(self, item_id): return {'id': 1, 'fields': {'System.IterationPath': 'P\\other'}}
         with patch.object(module, 'sprint', return_value='P\\S'), patch.object(module, 'connect', return_value=(Client(), None)):
             with self.assertRaisesRegex(RuntimeError, 'changed or was omitted'):
-                module.sprint_inventory(SimpleNamespace())
+                module.sprint_inventory(SimpleNamespace(iteration=None))
+
+    def test_explicit_iteration_skips_current_sprint(self):
+        class Client:
+            def sprint_item_ids(self, iteration):
+                self.requested = iteration
+                return []
+            def read(self, item_id): raise AssertionError('no items expected')
+        client = Client()
+        output = io.StringIO()
+        with patch.object(module, 'sprint', side_effect=AssertionError('current Sprint must not be resolved')), \
+             patch.object(module, 'team_iteration_paths', return_value={'P\\S02'}), \
+             patch.object(module, 'connect', return_value=(client, None)), \
+             contextlib.redirect_stdout(output):
+            module.sprint_inventory(SimpleNamespace(iteration='P\\S02', team='T'))
+        self.assertEqual(client.requested, 'P\\S02')
+        self.assertEqual(json.loads(output.getvalue())['iterationPath'], 'P\\S02')
+
+    def test_explicit_iteration_must_be_assigned_to_team(self):
+        with patch.object(module, 'team_iteration_paths', return_value={'P\\S02'}):
+            with self.assertRaisesRegex(RuntimeError, 'not assigned to team'):
+                module.sprint_inventory(SimpleNamespace(iteration='P\\S01', team='T'))
 
     def test_query_rejects_injection_and_limit(self):
         class Response:

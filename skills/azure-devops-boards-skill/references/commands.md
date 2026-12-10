@@ -41,7 +41,7 @@ Read the repository's tracker instructions before operating. Treat its work-item
 
 ## Sprint selection
 
-`current-sprint`, `sprint-inventory`, and `create` without `--iteration` select the unique team iteration whose start and finish dates include the machine's local date (inclusive). The helper reads all assigned team iterations and checks their dates because Azure's `timeframe=current` listing can retain an expired Sprint. If no unique concrete match exists, it fails with an actionable error; create or assign the iteration according to the repository's Sprint policy, then retry. An explicit `create --iteration` remains honored.
+`current-sprint`, `sprint-inventory`, and `create` without `--iteration` select the unique team iteration whose start and finish dates include the machine's local date (inclusive). The helper reads all assigned team iterations and checks their dates because Azure's `timeframe=current` listing can retain an expired Sprint. If no unique concrete match exists, it fails with an actionable error; create or assign the iteration according to the repository's Sprint policy, then retry. Explicit `sprint-inventory --iteration` and `create --iteration` remain honored; the inventory fails if the path is not assigned to the team.
 
 For a default or unspecified iteration, omit `--iteration` and report the
 resolved iteration from the create result. For a specified iteration, pass
@@ -78,6 +78,8 @@ sh "$HELPER" iteration-delete --organization "$AZURE_DEVOPS_ORG" --project "$AZU
 ```bash
 sh "$HELPER" current-sprint
 sh "$HELPER" sprint-inventory --organization "$AZURE_DEVOPS_ORG" --project "$AZURE_DEVOPS_PROJECT" --team "$AZURE_DEVOPS_TEAM"
+sh "$HELPER" sprint-inventory --organization "$AZURE_DEVOPS_ORG" --project "$AZURE_DEVOPS_PROJECT" --team "$AZURE_DEVOPS_TEAM" \
+  --iteration 'P\Sprint_2026_S02'       # named team Sprint instead of the date-current one
 sh "$HELPER" show --id 61               # compact default (id/rev/type/state/title/relations)
 sh "$HELPER" show --id 61 --full        # raw Azure JSON
 sh "$HELPER" search --organization "$AZURE_DEVOPS_ORG" --project "$AZURE_DEVOPS_PROJECT" \
@@ -287,7 +289,7 @@ current fields plus Discussion comments used by the planner.
 
 ## Current Sprint inventory
 
-`sprint-inventory` resolves the team's current concrete Sprint and reads every
+`sprint-inventory` resolves the team's current concrete Sprint, or reads the team Sprint named by `--iteration`, and reads every
 work-item type and state in that exact iteration, including owner, priority,
 Description, native Acceptance Criteria, and relations. It also reads the
 current state of each native predecessor, including those outside the Sprint.

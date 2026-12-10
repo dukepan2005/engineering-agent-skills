@@ -125,6 +125,10 @@ def _az_boards(args, *command):
         raise RuntimeError("Azure CLI returned invalid JSON.") from error
 
 
+def team_iteration_paths(args):
+    return {item.get("path") for item in _az_boards(args, "iteration", "team", "list") if isinstance(item, dict)}
+
+
 def project_iterations(args):
     root = _az_boards(args, "iteration", "project", "list", "--depth", "3")
     if not isinstance(root, dict): raise RuntimeError("Iteration query returned an invalid iteration tree.")
@@ -540,7 +544,9 @@ def search_items(args):
 
 
 def sprint_inventory(args):
-    iteration = sprint(args)
+    iteration = args.iteration or sprint(args)
+    if args.iteration and iteration not in team_iteration_paths(args):
+        raise RuntimeError(f"Iteration {iteration!r} is not assigned to team {args.team!r}.")
     client = connect(args)[0]
     ids = client.sprint_item_ids(iteration)
     items = [client.read(item_id) for item_id in ids]
@@ -1021,7 +1027,7 @@ def parser():
     iter_list = commands.add_parser("iterations", help="list team iterations with dates"); connection(iter_list, True); iter_list.set_defaults(run=list_iterations)
     iter_create = commands.add_parser("iteration-create"); connection(iter_create, True); iter_create.add_argument("--apply", action="store_true"); iter_create.add_argument("--name", required=True); iter_create.add_argument("--start-date", required=True); iter_create.add_argument("--finish-date", required=True); iter_create.set_defaults(run=iteration_create)
     iter_delete = commands.add_parser("iteration-delete"); connection(iter_delete); iter_delete.add_argument("--apply", action="store_true"); iter_delete.add_argument("--path", required=True); iter_delete.set_defaults(run=iteration_delete)
-    inventory = commands.add_parser("sprint-inventory", help="read all current Sprint items and predecessors"); connection(inventory, True); inventory.set_defaults(run=sprint_inventory)
+    inventory = commands.add_parser("sprint-inventory", help="read all items in the current or a named Sprint, plus predecessors"); connection(inventory, True); inventory.add_argument("--iteration", help="explicit team Sprint path; defaults to the date-current Sprint"); inventory.set_defaults(run=sprint_inventory)
     show = commands.add_parser("show"); connection(show); show.add_argument("--id", type=int, required=True); show.add_argument("--full", action="store_true", help="emit the full Azure JSON"); show.set_defaults(run=show_item)
     search = commands.add_parser("search", help="read-only project-scoped search by title")
     search.add_argument("--organization", required=True); search.add_argument("--project", required=True)
